@@ -1,2 +1,14 @@
 __pycache__
 .venv
+
+# Ignore confidential files
+*.env
+*.key
+*.pem
+
+# Ignore useless files
+*.log
+*.tmp
+*.bak
+.DS_Store
+*.db

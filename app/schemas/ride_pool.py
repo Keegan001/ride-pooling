@@ -3,9 +3,9 @@ from pydantic import BaseModel
 from .helper import Location
 
 class RidePoolResponse(BaseModel):
-    pool_id: int
-    cab_id: int
-    passenger_ids: List[int] = []
+    pool_id: str  # MongoDB ObjectId as string
+    cab_id: str  # MongoDB ObjectId as string
+    passenger_ids: List[str] = []  # MongoDB ObjectIds as strings
     # Minimize total travel deviation (Requirement #8)
     total_deviation_km: float
     # The optimized sequence of stops for the driver
