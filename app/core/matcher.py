@@ -10,40 +10,22 @@ from app.schemas.ride_request import RideRequestCreate
 from app.schemas.ride_pool import RidePoolResponse
 from pymongo import ReturnDocument
 from bson import ObjectId
-import redis.asyncio as redis
+from app.core.spatial_grid import SpatialGrid
+spatial_grid = SpatialGrid()
 
-REDIS_GEO_KEY = "active_pools_geo"
-
-redis_client: Optional[redis.Redis] = None
-
-async def init_redis():
-    """Initialize Redis with explicit IPv4 to bypass Windows localhost lag"""
-    global redis_client
-    raw_url = os.getenv("REDIS_URL", "redis://127.0.0.1:6379")
-    redis_url = raw_url.replace("localhost", "127.0.0.1")
-    
-    # Close existing client if it exists (to prevent loop conflicts)
-    if redis_client:
-        try:
-            await redis_client.aclose()
-        except:
-            pass
-    
+async def init_grid():
+    """Load matching pools from DB into In-Memory Grid"""
+    print(">>> Initializing In-Memory Spatial Grid...")
     try:
-        pool = redis.ConnectionPool.from_url(
-            redis_url,
-            max_connections=100,
-            decode_responses=True,
-            socket_timeout=2.0,
-            socket_connect_timeout=2.0,
-            retry_on_timeout=False,
-        )
-        redis_client = redis.Redis(connection_pool=pool)
-        await asyncio.wait_for(redis_client.ping(), timeout=1.0)
-        print(f">>> Redis Ready: {redis_url}")
+        count = 0
+        async for pool in RidePool.find({"status": "matching"}):
+            if pool.location and "coordinates" in pool.location:
+                lon, lat = pool.location["coordinates"]
+                spatial_grid.add_pool(str(pool.id), lat, lon)
+                count += 1
+        print(f">>> Spatial Grid Ready: Loaded {count} active pools")
     except Exception as e:
-        print(f">>> Redis Offline: {e}")
-        redis_client = None
+        print(f">>> Grid Init Failed: {e}")
 
 class RideMatcher:
     def __init__(self):
@@ -52,18 +34,14 @@ class RideMatcher:
 
     async def find_best_pool(self, request: RideRequestCreate) -> Optional[RidePoolResponse]:
         """Discovery using Redis Georadius for O(1) candidate lookup"""
-        if not redis_client:
-            pool = await self._fallback_db_search(request)
-            return self._map_to_response(pool) if pool else None
-
+        # 1. In-Memory Grid Lookup (O(1), <1ms)
         try:
-            # 1. Geo-discovery in Redis (<5ms)
-            nearby_ids = await asyncio.wait_for(
-                redis_client.georadius(
-                    REDIS_GEO_KEY, request.pickup.longitude, request.pickup.latitude, 5, "km"
-                ), timeout=0.2
+            nearby_ids = spatial_grid.find_nearby(
+                request.pickup.latitude, 
+                request.pickup.longitude, 
+                radius_km=5.0
             )
-            
+
             if not nearby_ids:
                 return None
 
@@ -120,10 +98,12 @@ class RideMatcher:
             )
             await new_pool.insert()
             
-            if redis_client:
-                asyncio.create_task(redis_client.geoadd(
-                    REDIS_GEO_KEY, (request.pickup.longitude, request.pickup.latitude, str(new_pool.id))
-                ))
+            if spatial_grid:
+                spatial_grid.add_pool(
+                    str(new_pool.id), 
+                    request.pickup.latitude, 
+                    request.pickup.longitude
+                )
             
             return self._map_to_response(new_pool)
         except Exception:
@@ -149,7 +129,7 @@ class RideMatcher:
             return_document=ReturnDocument.AFTER
         )
         
-        if result and result.get("remaining_seats", 0) <= 0 and redis_client:
-            asyncio.create_task(redis_client.zrem(REDIS_GEO_KEY, pool.pool_id))
+        if result and result.get("remaining_seats", 0) <= 0:
+            spatial_grid.remove_pool(pool.pool_id)
             
         return bool(result)

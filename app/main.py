@@ -4,7 +4,7 @@ from fastapi import FastAPI
 import uvicorn
 from app.api import rides
 from app.config.database import connect_to_mongo, close_mongo_connection
-from app.core.matcher import RideMatcher, init_redis
+from app.core.matcher import RideMatcher, init_grid
 
 # Optimization: Use uvloop for faster event loop processing (Linux only)
 try:
@@ -23,8 +23,8 @@ app = FastAPI(
 async def on_startup():
     """Warm up all connection pools"""
     await connect_to_mongo()
-    await init_redis()
-    print(">>> System Ready: Performance Mode Enabled")
+    await init_grid()
+    print(">>> System Ready: Performance Mode Enabled (In-Memory Grid)")
 
 @app.on_event("shutdown")
 async def on_shutdown():

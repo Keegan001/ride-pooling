@@ -7,7 +7,7 @@ import requests
 import time
 import concurrent.futures
 
-BASE_URL = "http://localhost:8000"
+BASE_URL = "http://127.0.0.1:8000"
 
 def test_health():
     """Verify system is online and ready for high-load"""
@@ -42,12 +42,13 @@ def test_single_request():
     try:
         response = requests.post(f"{BASE_URL}/api/v1/rides/request", json=data, timeout=5)
         end = time.perf_counter()
-        latency = (end - start) * 1000
+        client_latency = (end - start) * 1000
         
         if response.status_code == 200:
             res_data = response.json()
             print(f" [SUCCESS] Matched instantly!")
-            print(f" Latency: {latency:.2f}ms")
+            print(f" Client Latency: {client_latency:.2f}ms")
+            print(f" Server Latency: {res_data.get('latency_ms', 'N/A')}ms")
             print(f" Pool ID: {res_data.get('pool_id')}")
             print(f" Fare: ${res_data.get('fare', 0):.2f}")
             return True
