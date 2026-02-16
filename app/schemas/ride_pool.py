@@ -9,7 +9,7 @@ class RidePoolResponse(BaseModel):
     # Minimize total travel deviation (Requirement #8)
     total_deviation_km: float
     # The optimized sequence of stops for the driver
-    optimized_route: List[Location] 
+    route: List[Location] 
     remaining_seats: int
     remaining_luggage_capacity: int
     shared_fare: float = 0.0

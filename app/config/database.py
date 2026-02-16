@@ -1,52 +1,49 @@
 import os
+import platform
 from motor.motor_asyncio import AsyncIOMotorClient
 from beanie import init_beanie
 from app.models.mongo_models import User, Cab, RidePool, RideRequest
 
 # MongoDB Configuration
-MONGODB_URL = os.getenv("MONGODB_URL", "mongodb://localhost:27017")
+raw_url = os.getenv("MONGODB_URL", "mongodb://127.0.0.1:27017")
+# OPTIMIZATION: Force IPv4 to prevent 1-2 second DNS stall on Windows
+MONGODB_URL = raw_url.replace("localhost", "127.0.0.1")
 DATABASE_NAME = os.getenv("DATABASE_NAME", "ride_pooling")
 
-# Global client instance
 mongodb_client: AsyncIOMotorClient = None
 
 async def connect_to_mongo():
-    """Initialize MongoDB connection with optimized settings for 10k concurrent users"""
+    """Initialize MongoDB with high-concurrency settings"""
     global mongodb_client
+    
+    # Windows-specific optimization: Reduce pool size for local dev stability
+    is_windows = platform.system() == "Windows"
+    max_pool = 50 if is_windows else 200
     
     mongodb_client = AsyncIOMotorClient(
         MONGODB_URL,
-        maxPoolSize=500,  # Increased for 10k concurrent users
-        minPoolSize=50,   # Keep more connections warm
-        maxIdleTimeMS=30000,  # Faster idle timeout
-        serverSelectionTimeoutMS=3000,  # Faster timeout
-        connectTimeoutMS=5000,
-        socketTimeoutMS=30000,  # Faster socket timeout
-        waitQueueTimeoutMS=5000,  # Don't wait too long for connection
-        retryWrites=True,  # Auto-retry failed writes
-        retryReads=True,   # Auto-retry failed reads
-        w=1,  # Write concern: acknowledge from primary only (faster)
-        journal=False,  # Don't wait for journal (faster, slightly less durable)
-        compressors=['snappy', 'zlib'],  # Enable compression
+        maxPoolSize=max_pool,
+        minPoolSize=10,
+        serverSelectionTimeoutMS=2000,
+        connectTimeoutMS=2000,
+        socketTimeoutMS=5000,
+        waitQueueTimeoutMS=2000,
+        retryWrites=True,
+        # Compression can add CPU overhead on low-end machines, but saves bandwidth
+        compressors=['zlib']
     )
     
-    # Initialize Beanie with document models
     await init_beanie(
         database=mongodb_client[DATABASE_NAME],
         document_models=[User, Cab, RidePool, RideRequest]
     )
     
-    print(f"Connected to MongoDB: {DATABASE_NAME}")
-    print("Optimized for 10k concurrent users with 500 connection pool")
-    print("Indexes created for optimal performance")
+    print(f"Connected to MongoDB: {DATABASE_NAME} (Pool: {max_pool})")
 
 async def close_mongo_connection():
-    """Close MongoDB connection"""
     global mongodb_client
     if mongodb_client:
         mongodb_client.close()
-        print("MongoDB connection closed")
 
 def get_database():
-    """Get database instance"""
     return mongodb_client[DATABASE_NAME]

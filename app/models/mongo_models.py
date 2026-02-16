@@ -44,6 +44,8 @@ class RidePool(Document):
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
     
+    location: dict = Field(default_factory=lambda: {"type": "Point", "coordinates": [0, 0]}) # GeoJSON for query
+    
     class Settings:
         name = "ride_pools"
         indexes = [
@@ -54,6 +56,7 @@ class RidePool(Document):
                 ("remaining_luggage_capacity", DESCENDING),
                 ("created_at", ASCENDING)
             ]),
+            IndexModel([("location", GEOSPHERE)]), # Geospatial index
             IndexModel([("cab_id", ASCENDING), ("status", ASCENDING)]),
             IndexModel([("status", ASCENDING)]),
             IndexModel([("created_at", DESCENDING)])
