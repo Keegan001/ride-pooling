@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-Ultra-optimized database and cache seeder.
-Populates MongoDB and synchronizes the Redis Geo-Index.
+Database Seeder.
+Populates MongoDB with initial data (Users, Cabs, RidePools).
+Note: Spatial data is loaded into memory from MongoDB on app startup.
 """
 import asyncio
 import random
@@ -10,15 +11,12 @@ from datetime import datetime
 from motor.motor_asyncio import AsyncIOMotorClient
 from beanie import init_beanie
 from app.models.mongo_models import User, Cab, RidePool, RideRequest
-import redis.asyncio as redis
 
 MONGODB_URL = "mongodb://127.0.0.1:27017"
-REDIS_URL = "redis://127.0.0.1:6379"
 DATABASE_NAME = "ride_pooling"
-REDIS_GEO_KEY = "active_pools_geo"
 
 async def setup_database():
-    """Initialize MongoDB and Redis with sample data"""
+    """Initialize MongoDB with sample data"""
     # 1. Setup Clients
     client = AsyncIOMotorClient(MONGODB_URL)
     await init_beanie(
@@ -26,14 +24,14 @@ async def setup_database():
         document_models=[User, Cab, RidePool, RideRequest]
     )
     
-    r_client = redis.from_url(REDIS_URL, decode_responses=True)
-    
     print("Cleaning up existing data...")
-    await User.delete_all()
-    await Cab.delete_all()
-    await RidePool.delete_all()
-    await RideRequest.delete_all()
-    await r_client.delete(REDIS_GEO_KEY)
+    try:
+        await User.delete_all()
+        await Cab.delete_all()
+        await RidePool.delete_all()
+        await RideRequest.delete_all()
+    except Exception as e:
+        print(f"Cleanup warning: {e}")
     
     print("Creating 100 users...")
     users = [
@@ -60,9 +58,8 @@ async def setup_database():
         await cab.insert()
         cabs.append(cab)
     
-    print("Creating 1,000 active ride pools and syncing Redis...")
+    print("Creating 1,000 active ride pools...")
     pool_objects = []
-    redis_pipeline = r_client.pipeline()
     
     for i in range(1000):
         cab = random.choice(cabs)
@@ -85,21 +82,10 @@ async def setup_database():
     # Batch insert to MongoDB
     await RidePool.insert_many(pool_objects)
     
-    # Sync to Redis Georadius
-    for p in pool_objects:
-        lng, lat = p.location["coordinates"]
-        redis_pipeline.geoadd(REDIS_GEO_KEY, (lng, lat, str(p.id)))
-    
-    await redis_pipeline.execute()
-    
     print(f"✅ Setup complete!")
     print(f"   MongoDB: {len(pool_objects)} pools created.")
-    print(f"   Redis:   Geo-index '{REDIS_GEO_KEY}' populated.")
     
-    # Motor's close() is synchronous
     client.close()
-    # Use aclose() to avoid DeprecationWarning
-    await r_client.aclose()
 
 if __name__ == "__main__":
     asyncio.run(setup_database())

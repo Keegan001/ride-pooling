@@ -11,15 +11,6 @@ if %errorlevel% neq 0 (
     exit /b 1
 )
 
-REM Check Redis/Memurai
-memurai-cli ping >nul 2>&1
-if %errorlevel% neq 0 (
-    echo ERROR: Redis/Memurai is not running
-    echo Please start Redis/Memurai first
-    pause
-    exit /b 1
-)
-
 echo [OK] Core Services detected.
 echo.
 
@@ -32,10 +23,7 @@ if exist .venv\Scripts\activate (
     exit /b 1
 )
 
-REM Set optimization flags
-set ENABLE_REDIS=true
 set WORKERS=4
-
 
 echo Starting API server...
 echo.
@@ -50,5 +38,5 @@ echo System initialized!
 echo Dashboard: http://localhost:8000/docs
 echo Metrics:   http://localhost:8000/api/v1/rides/metrics
 echo.
-echo Run "python test.py" to verify performance.
+echo Run "python tests.py --help" to see testing options.
 echo.
