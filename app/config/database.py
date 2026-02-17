@@ -13,7 +13,6 @@ DATABASE_NAME = os.getenv("DATABASE_NAME", "ride_pooling")
 mongodb_client: AsyncIOMotorClient = None
 
 async def connect_to_mongo():
-    """Initialize MongoDB with high-concurrency settings"""
     global mongodb_client
     
     # Windows-specific optimization: Reduce pool size for local dev stability

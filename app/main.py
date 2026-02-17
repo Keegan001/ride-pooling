@@ -4,9 +4,9 @@ from fastapi import FastAPI
 import uvicorn
 from app.api import rides
 from app.config.database import connect_to_mongo, close_mongo_connection
-from app.core.matcher import RideMatcher, init_grid
+from app.core.matcher import init_grid
 
-# Optimization: Use uvloop for faster event loop processing (Linux only)
+# Use uvloop in linux if available for faster event loop processing
 try:
     import uvloop
     asyncio.set_event_loop_policy(uvloop.EventLoopPolicy())
@@ -14,7 +14,7 @@ except ImportError:
     pass
 
 app = FastAPI(
-    title="Smart Airport Ride Pooling API",
+    title="Ride Pooling App",
     description="High performance ride pooling service",
     version="4.1.0"
 )

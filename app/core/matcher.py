@@ -1,10 +1,6 @@
-import json
-import os
-import asyncio
-import hashlib
 import random
-from typing import List, Optional
-from datetime import datetime, timedelta
+from typing import Optional
+from datetime import datetime
 from app.models.mongo_models import RidePool, Cab
 from app.schemas.ride_request import RideRequestCreate
 from app.schemas.ride_pool import RidePoolResponse
@@ -33,7 +29,6 @@ class RideMatcher:
         self._last_buffer_refresh = datetime.utcnow()
 
     async def find_best_pool(self, request: RideRequestCreate) -> Optional[RidePoolResponse]:
-        """Discovery using Redis Georadius for O(1) candidate lookup"""
         # 1. In-Memory Grid Lookup (O(1), <1ms)
         try:
             nearby_ids = spatial_grid.find_nearby(
@@ -58,7 +53,6 @@ class RideMatcher:
             return self._map_to_response(pool) if pool else None
 
     async def _fallback_db_search(self, request: RideRequestCreate) -> Optional[RidePool]:
-        """Limited geospatial fallback if Redis is empty/slow"""
         return await RidePool.find_one({
             "status": "matching",
             "remaining_seats": {"$gte": request.seats_required},

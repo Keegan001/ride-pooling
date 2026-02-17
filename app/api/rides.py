@@ -10,7 +10,7 @@ router = APIRouter()
 matcher = RideMatcher()
 pricing = PricingEngine()
 
-# Atomic metrics (No iteration for performance)
+# Atomic metrics lets just focus on finding a good enough pool, not the best pool
 class RideMetrics:
     def __init__(self):
         self.count = 0
@@ -32,10 +32,6 @@ metrics = RideMetrics()
 
 @router.post("/request")
 async def request_ride(request: RideRequestCreate):
-    """
-    FAST-PATH: Direct matching without Celery overhead.
-    This is necessary to hit <300ms budget.
-    """
     start = time.perf_counter()
     
     try:

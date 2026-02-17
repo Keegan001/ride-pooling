@@ -4,45 +4,49 @@ A high-performance, asynchronous ride pooling engine designed to handle **10,000
 
 Built with **FastAPI**, **MongoDB**, and a custom **In-Memory Spatial Grid** for lightning-fast geospatial matching.
 
-## 🚀 Key Features
+## Key Features
 
 - **Extreme Performance**:
+  - **Availability**: 99.8% success rate with 10000 concurrent requests.
   - **Latency**: <5ms internal processing time, ~100ms end-to-end.
   - **Concurrency**: Tested with 10,000 active users (150+ RPS on a single node).
-  - **Architecture**: Fully asynchronous non-blocking I/O.
+  - **Database Optimized**: Connection pooling with MongoDB (Motor/Beanie).
   
 - **Advanced Matching Algorithm**:
-  - Replaces traditional Redis/Database geospatial queries with an **In-Memory Spatial Grid (DSA Approach)**.
+  - Replaces traditional Redis/Database geospatial queries with an **In-Memory Spatial Grid**.
   - **O(1)** Complexity for ride matching and pool lookups.
   - Zero network overhead for spatial queries.
 
 - **Smart Dynamic Pricing**:
-  - Real-time surge pricing based on demand (RPS).
-  - Automated discounts for pooled rides.
+  - Normal Pricing: base_rate + (dist * km_rate)
+  - Surge Pricing: Normal fare * (surge_multiplier (capped at 3) )
+  - surge_multiplier calculation: 1 + ((current_rps - surge_threshold) / 100)
+  - Automated discounts for pooled rides. (flat 25%)
 
-- **Robust & Scalable**:
-  - **Stateless API**: Horizontally scalable across multiple workers/servers.
-  - **Database Optimized**: Connection pooling with MongoDB (Motor/Beanie).
-  - **Windows Compatible**: Optimized for local development on Windows (loop policy fixes).
-
-## 🛠️ Technology Stack
+## Technology Stack
 
 - **Framework**: FastAPI (Python 3.12+)
 - **Database**: MongoDB (Async Motor driver + Beanie ODM)
 - **Networking**: Uvicorn (ASGI Server), Aiohttp (Async Client)
 - **Algorithms**: Custom Spatial Hashing / Grid Partitioning
 
-## 📋 Prerequisites
+## Key Assumptions
+
+- **No Login**: Assumed that the user has logged in and is an authentic user.
+- **Dynamic Detour**: We have systems in place to determine the detour threshold for each user.
+- **Pricing Rate**: Fixed pricing rates, (see core/pricing.py for more info)
+
+## Prerequisites
 
 - **Python 3.8+**
 - **MongoDB** (Running locally on port 27017 or via Docker)
 
-## 📦 Installation
+## Installation
 
 1. **Clone the Repository**
    ```bash
-   git clone https://github.com/yourusername/smart-ride-pooling.git
-   cd smart-ride-pooling
+   git clone https://github.com/Keegan001/ride-pooling.git
+   cd ride-pooling
    ```
 
 2. **Create Virtual Environment**
@@ -65,7 +69,7 @@ Built with **FastAPI**, **MongoDB**, and a custom **In-Memory Spatial Grid** for
    python setup.py
    ```
 
-## 🚀 Running the Application
+## Running the Application
 
 ### Option 1: Quick Start (Windows)
 Use the included batch script to start the server with optimized settings:
@@ -78,7 +82,7 @@ start.bat
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4 --no-access-log
 ```
 
-## 🧪 Testing & Verification
+## Testing & Verification
 
 The project includes a unified test suite (`tests.py`) to verify health, functionality, and performance.
 
@@ -92,7 +96,7 @@ python tests.py --all
 - **Single Request**: `python tests.py --single`
 - **Load Test (10k Users)**: `python tests.py --stress` (Simulates high concurrency)
 
-## 📂 Project Structure
+## Project Structure
 
 ```
 app/
@@ -103,10 +107,16 @@ app/
 ├── core/
 │   ├── matcher.py            # Core Matching Logic (integrates SpatialGrid)
 │   ├── pricing.py            # Dynamic Pricing Engine
-│   └── spatial_grid.py       # ⭐ In-Memory Spatial Index (The "Secret Sauce")
+│   └── spatial_grid.py       # ⭐ In-Memory Spatial Index
 ├── models/
 │   └── mongo_models.py       # Beanie/Pydantic Models
 ├── schemas/                  # Request/Response Schemas
+│   ├── cab.py
+│   ├── helper.py
+│   ├── pricing.py
+│   ├── ride_pool.py
+│   ├── ride_request.py
+│   └── user.py
 └── main.py                   # App Entry Point
 
 setup.py                      # Database Seeder
@@ -114,14 +124,12 @@ tests.py                      # Unified Test Suite
 start.bat                     # Windows Startup Script
 requirements.txt              # Dependencies
 ```
+## Performance Metrics
+![Performance Metrics](metrics.png)
 
-## 📡 API Documentation
+##  API Documentation
 
 Once the server is running, access the interactive API docs:
 
 - **Swagger UI**: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
 - **ReDoc**: [http://127.0.0.1:8000/redoc](http://127.0.0.1:8000/redoc)
-
-## ⚖️ License
-
-MIT License.

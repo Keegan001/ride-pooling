@@ -15,9 +15,6 @@ class PricingEngine:
         current_rps: int, 
         is_pooled: bool
     ) -> float:
-        """
-        Implements Dynamic Pricing Formula (Requirement #20).
-        """
         # 1. Start with Distance-based Pricing
         fare = self.base_rate + (distance_km * self.per_km_rate)
 
